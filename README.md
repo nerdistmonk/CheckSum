@@ -1,4 +1,4 @@
-CheckSum! The File Integrity Tabulator With The Right Stuff!
+# CheckSum! The File Integrity Tabulator With The Right Stuff!
 
 NOTE: MD5 is great for checking against bitrot, but it is NOT SAFE for
 checking against intentional tampering, MD5 is not useful for encryption
@@ -25,11 +25,10 @@ Make up a name if it's the first time use of the program.
 - Version 2.6.1 - 09-04-24 - "Murphy's Release"
 - Version 2.7.0 - 12-05-26 - "Maintenance Release"
 
-Developed by nerdistmonk from 2023 to 2024, 2026 bugfixes by Claude.
+Developed by nerdistmonk (R.Shaklfrd) from 2023 to 2024, 2026 bugfixes by Claude.
 
 Original Concept by Ridgy of the askubuntu forums - 12-29-17
 
 Visit yestertech on OFTC
 
-
-Released under General Public License 2.0
+### Released under General Public License 2.0
