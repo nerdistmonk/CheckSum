@@ -148,6 +148,13 @@ done
 echo -e "\e[32mdone.\e[0m"
 
 # Now walk through the old file and process to new file
+# The list of changed files is loaded into memory once, so checking each
+# entry against it doesn't need a separate grep for every file.
+
+declare -A changed
+while IFS= read -r esc ; do
+  [ -n "$esc" ] && changed[$esc]=1
+done < "$TMPFILE"
 
 cat "$BACKFILE" | while IFS= read -r line ; do
   parse_entry "$line"
@@ -161,7 +168,7 @@ cat "$BACKFILE" | while IFS= read -r line ; do
   if [ -f "$filename" ] ; then
     # Has the file been modified?
     escape_name "$filename"
-    if grep -q -x -F "$esc" "$TMPFILE" ; then 
+    if [ -n "${changed[$esc]+x}" ] ; then
       printf '\e[31m%s has changed!\e[0m\n' "$filename"
     else
       printf '%s\n' "$line" >> "$HASHFILE"
