@@ -24,13 +24,13 @@
 # Version 2.1 / 09-02-24 - "Minor Bug Fix Release"
 # Version 2.5 / 09-03-24 - "Color Release"
 # Version 2.6 / 09-04-24 - "Bait and Tackle Release"
-# Versuib 2.6.1 / 09-04-24 - "Murphy's Release"
+# Version 2.6.1 / 09-04-24 - "Murphy's Release"
 #
 # Developed by nerdistmonk
 # Original Concept by Ridgy of the askubuntu forums / 12-29-17
 # Visit #yestertech on OFTC
 #
-# Released under General Public License 3.0
+# Released under General Public License 2.0
 #
 # Color Codes = 31 red, 32 = green, 33 = orange, 34 = blue, 36 = cyan
 #
@@ -56,6 +56,7 @@ export TMPFILE="$HASHFILE".tmp
 export WRKFILE=1.tmp
 export WRKFILE2=2.tmp
 export WRKFILE3=3.tmp
+export RESULTFILE=0results.txt
 
 # Pulls the filename out of a manifest line and stores it in $filename.
 # md5sum marks lines whose names contain a backslash or newline with a
@@ -101,8 +102,8 @@ read -p "(v/u) " vu
 
 case $vu in 
 	v ) echo -e "\e[33mVerifying Checksums...Stand By\e[0m";
-		sed  $'s/\r//' "$HASHFILE" | md5sum -c - > 0results.txt;
-		sed -i '/: OK/d' 0results.txt;
+		sed  $'s/\r//' "$HASHFILE" | md5sum -c - > "$RESULTFILE";
+		sed -i '/: OK/d' "$RESULTFILE";
 		exit 1;;
 	u ) echo -e "\e[34mProceeding to Update...\e[0m";;
 	* ) echo "\e[31minvalid response\e[0m";
@@ -115,7 +116,7 @@ esac
 if [ ! \( -f "$HASHFILE" -a -s "$HASHFILE" \) ]; then
   echo -ne "\e[33mCreating "$HASHFILE" for the first time, Stand By\e[0m"
   find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$TMPFILE" \
-  ! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" -type f -print0 | xargs -0 md5sum > "$HASHFILE"
+  ! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$RESULTFILE" -type f -print0 | xargs -0 md5sum > "$HASHFILE"
   echo -e "\e[32mdone.\e[0m"
   exit
 fi
@@ -135,7 +136,7 @@ touch "$WRKFILE"
 touch "$WRKFILE2"
 touch "$WRKFILE3"
 find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$TMPFILE" \
-! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" -type f -cnewer "$HASHFILE" -print0 | escape_list >> "$TMPFILE"
+! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$RESULTFILE" -type f -cnewer "$HASHFILE" -print0 | escape_list >> "$TMPFILE"
 rm "$HASHFILE"
 
 # Begin Processing of files with newer dates than manifest
@@ -158,9 +159,10 @@ done < "$TMPFILE"
 
 cat "$BACKFILE" | while IFS= read -r line ; do
   parse_entry "$line"
-  # Is it one of our own work files, left over from an interrupted update?
+  # Is it the manifest itself, the verify results, or one of our work files
+  # left over from an interrupted update? None of these should be tracked.
   case "$filename" in
-    "./$BACKFILE"|"./$TMPFILE"|"./$WRKFILE"|"./$WRKFILE2"|"./$WRKFILE3" )
+    "./$HASHFILE"|"./$BACKFILE"|"./$TMPFILE"|"./$WRKFILE"|"./$WRKFILE2"|"./$WRKFILE3"|"./$RESULTFILE" )
       printf '\e[36m%s has been removed!\e[0m\n' "$filename"
       continue;;
   esac
@@ -186,7 +188,7 @@ done
 
 echo -e "\e[33mRunning final scan for newly added files, Stand By.\e[0m"
 find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$WRKFILE" \
-! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$TMPFILE" -type f -print0 | escape_list >> "$WRKFILE"
+! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$TMPFILE" ! -wholename "./$RESULTFILE" -type f -print0 | escape_list >> "$WRKFILE"
 sort -o "$WRKFILE" "$WRKFILE"
 manifest_names "$HASHFILE" > "$WRKFILE2"
 sort -o "$WRKFILE2" "$WRKFILE2"
