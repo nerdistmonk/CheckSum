@@ -57,6 +57,17 @@ export WRKFILE=1.tmp
 export WRKFILE2=2.tmp
 export WRKFILE3=3.tmp
 
+# Pulls the filename out of a manifest line and stores it in $filename.
+# md5sum marks lines whose names contain a backslash or newline with a
+# leading "\" and escapes the name, so we undo that here.
+
+parse_entry() {
+  local md5=${1%% *}
+  filename=${1#* }
+  filename=${filename:1}
+  if [ "${md5:0:1}" == '\' ] ; then printf -v filename '%b' "$filename"; fi
+}
+
 # Asks user if they want to verify or update the checksum manifest
 
 clear
@@ -104,30 +115,31 @@ rm "$HASHFILE"
 # Begin Processing of files with newer dates than manifest
 
 echo -ne "\e[33mProcessing new or modified files, Stand By...\e[0m"
-cat "$TMPFILE" | while read filename ; do
+cat "$TMPFILE" | while IFS= read -r filename ; do
   md5sum "$filename" >> "$HASHFILE"
 done
 echo -e "\e[32mdone.\e[0m"
 
 # Now walk through the old file and process to new file
 
-cat "$BACKFILE" | while read md5 filename ; do
+cat "$BACKFILE" | while IFS= read -r line ; do
+  parse_entry "$line"
   # Does the file still exist?
   if [ -f "$filename" ] ; then
     # Has the file been modified?
-    if grep -q -F "$filename" "$TMPFILE" ; then 
-      echo -e "\e[31m$filename has changed!\e[0m"
+    if grep -q -x -F "$filename" "$TMPFILE" ; then 
+      printf '\e[31m%s has changed!\e[0m\n' "$filename"
     else
-      echo "$md5  $filename" >> "$HASHFILE"
+      printf '%s\n' "$line" >> "$HASHFILE"
       #echo "$filename has not changed."
     fi
   else
-    echo -e "\e[36m$filename has been removed!\e[0m"
+    printf '\e[36m%s has been removed!\e[0m\n' "$filename"
   fi
 done
 
 # Generate a diff showing files not currently present in the manifest hashfile
-# sed is used to trim the hash from each line, presenting diff with a clean file of just filenames
+# parse_entry is used to trim the hash from each line, presenting diff with a clean file of just filenames
 # cat is used to then read the final workfile into md5sum which then appends the computed hashes
 # and adds them to the hashfile.
 
@@ -135,13 +147,16 @@ echo -e "\e[33mRunning final scan for newly added files, Stand By.\e[0m"
 find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$WRKFILE" \
 ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$TMPFILE" -type f -print >> "$WRKFILE"
 sort -o "$WRKFILE" "$WRKFILE"
-sed 's/^.\{34\}//' "$HASHFILE" > "$WRKFILE2"
+cat "$HASHFILE" | while IFS= read -r line ; do
+  parse_entry "$line"
+  printf '%s\n' "$filename"
+done > "$WRKFILE2"
 sort -o "$WRKFILE2" "$WRKFILE2"
 diff --old-line-format= \
 --unchanged-line-format= \
 --new-line-format=%L "$WRKFILE2" "$WRKFILE" > "$WRKFILE3"
 sort -o "$WRKFILE3" "$WRKFILE3"
-cat "$WRKFILE3" | while read filename ; do
+cat "$WRKFILE3" | while IFS= read -r filename ; do
   md5sum "$filename" >> "$HASHFILE"
 done
 
