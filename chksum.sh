@@ -38,7 +38,7 @@
 # Logic for instructions
 
 if [ $# -lt 1 ] ; then
-  echo "\e[34mUsage:\e[0m"
+  echo -e "\e[34mUsage:\e[0m"
   echo "$0 <hashfile> [<topdir>]"
   echo
   exit
@@ -106,7 +106,7 @@ case $vu in
 		sed -i '/: OK/d' "$RESULTFILE";
 		exit 1;;
 	u ) echo -e "\e[34mProceeding to Update...\e[0m";;
-	* ) echo "\e[31minvalid response\e[0m";
+	* ) echo -e "\e[31minvalid response\e[0m";
 		exit 1;;
 esac
 
