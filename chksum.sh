@@ -68,6 +68,31 @@ parse_entry() {
   if [ "${md5:0:1}" == '\' ] ; then printf -v filename '%b' "$filename"; fi
 }
 
+# Our lists of filenames are kept one name per line. So that names containing
+# a newline still fit on one line, they are escaped the same way md5sum does
+# it: backslashes become \\, newlines \n and carriage returns \r.
+# printf '%b' turns a stored name back into the real one.
+
+escape_name() {
+  esc=${1//\\/\\\\}
+  esc=${esc//$'\n'/\\n}
+  esc=${esc//$'\r'/\\r}
+}
+
+# Escapes a NUL-separated list of names from find -print0.
+
+escape_list() {
+  sed -z 's/\\/\\\\/g; s/\n/\\n/g; s/\r/\\r/g' | tr '\0' '\n'
+}
+
+# Lists the escaped names in a manifest. Lines starting with "\" are already
+# escaped by md5sum; plain lines from older versions of this script may still
+# hold a raw backslash or carriage return.
+
+manifest_names() {
+  sed -e '/^\\/!s/\\/\\\\/g' -e 's/^[^ ]* [ *]//' -e 's/\r/\\r/g' "$1"
+}
+
 # Asks user if they want to verify or update the checksum manifest
 
 clear
@@ -89,7 +114,8 @@ esac
 
 if [ ! \( -f "$HASHFILE" -a -s "$HASHFILE" \) ]; then
   echo -ne "\e[33mCreating "$HASHFILE" for the first time, Stand By\e[0m"
-  find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" -type f -print0 | xargs -0 md5sum > "$HASHFILE"
+  find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$TMPFILE" \
+  ! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" -type f -print0 | xargs -0 md5sum > "$HASHFILE"
   echo -e "\e[32mdone.\e[0m"
   exit
 fi
@@ -109,13 +135,14 @@ touch "$WRKFILE"
 touch "$WRKFILE2"
 touch "$WRKFILE3"
 find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$TMPFILE" \
-! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" -type f -cnewer "$HASHFILE" -print >> "$TMPFILE"
+! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" -type f -cnewer "$HASHFILE" -print0 | escape_list >> "$TMPFILE"
 rm "$HASHFILE"
 
 # Begin Processing of files with newer dates than manifest
 
 echo -ne "\e[33mProcessing new or modified files, Stand By...\e[0m"
-cat "$TMPFILE" | while IFS= read -r filename ; do
+cat "$TMPFILE" | while IFS= read -r esc ; do
+  printf -v filename '%b' "$esc"
   md5sum "$filename" >> "$HASHFILE"
 done
 echo -e "\e[32mdone.\e[0m"
@@ -124,10 +151,17 @@ echo -e "\e[32mdone.\e[0m"
 
 cat "$BACKFILE" | while IFS= read -r line ; do
   parse_entry "$line"
+  # Is it one of our own work files, left over from an interrupted update?
+  case "$filename" in
+    "./$BACKFILE"|"./$TMPFILE"|"./$WRKFILE"|"./$WRKFILE2"|"./$WRKFILE3" )
+      printf '\e[36m%s has been removed!\e[0m\n' "$filename"
+      continue;;
+  esac
   # Does the file still exist?
   if [ -f "$filename" ] ; then
     # Has the file been modified?
-    if grep -q -x -F "$filename" "$TMPFILE" ; then 
+    escape_name "$filename"
+    if grep -q -x -F "$esc" "$TMPFILE" ; then 
       printf '\e[31m%s has changed!\e[0m\n' "$filename"
     else
       printf '%s\n' "$line" >> "$HASHFILE"
@@ -139,24 +173,22 @@ cat "$BACKFILE" | while IFS= read -r line ; do
 done
 
 # Generate a diff showing files not currently present in the manifest hashfile
-# parse_entry is used to trim the hash from each line, presenting diff with a clean file of just filenames
+# manifest_names is used to trim the hash from each line, presenting diff with a clean file of just filenames
 # cat is used to then read the final workfile into md5sum which then appends the computed hashes
 # and adds them to the hashfile.
 
 echo -e "\e[33mRunning final scan for newly added files, Stand By.\e[0m"
 find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$WRKFILE" \
-! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$TMPFILE" -type f -print >> "$WRKFILE"
+! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$TMPFILE" -type f -print0 | escape_list >> "$WRKFILE"
 sort -o "$WRKFILE" "$WRKFILE"
-cat "$HASHFILE" | while IFS= read -r line ; do
-  parse_entry "$line"
-  printf '%s\n' "$filename"
-done > "$WRKFILE2"
+manifest_names "$HASHFILE" > "$WRKFILE2"
 sort -o "$WRKFILE2" "$WRKFILE2"
 diff --old-line-format= \
 --unchanged-line-format= \
 --new-line-format=%L "$WRKFILE2" "$WRKFILE" > "$WRKFILE3"
 sort -o "$WRKFILE3" "$WRKFILE3"
-cat "$WRKFILE3" | while IFS= read -r filename ; do
+cat "$WRKFILE3" | while IFS= read -r esc ; do
+  printf -v filename '%b' "$esc"
   md5sum "$filename" >> "$HASHFILE"
 done
 
