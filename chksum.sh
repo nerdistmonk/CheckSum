@@ -25,8 +25,9 @@
 # Version 2.5 / 09-03-24 - "Color Release"
 # Version 2.6 / 09-04-24 - "Bait and Tackle Release"
 # Version 2.6.1 / 09-04-24 - "Murphy's Release"
+# Version 2.7.0 / 12-05-26 - "Maintenance Release"
 #
-# Developed by nerdistmonk
+# Developed by nerdistmonk from 2023-2024 / 2026 Bugfixes by Claude
 # Original Concept by Ridgy of the askubuntu forums / 12-29-17
 # Visit #yestertech on OFTC
 #
