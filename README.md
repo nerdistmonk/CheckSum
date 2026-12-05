@@ -1,4 +1,4 @@
-# CheckSum! The File Integrity Tabulator With The Right Stuff!
+# CheckSum! The File Integrity Tabulator.
 
 NOTE: MD5 is great for checking against bitrot, but it is NOT SAFE for
 checking against intentional tampering, MD5 is not useful for encryption
