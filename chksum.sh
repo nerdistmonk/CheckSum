@@ -94,6 +94,27 @@ manifest_names() {
   sed -e '/^\\/!s/\\/\\\\/g' -e 's/^[^ ]* [ *]//' -e 's/\r/\\r/g' "$1"
 }
 
+# find's -wholename treats * ? [ ] and \ as wildcards. The manifest name is
+# whatever the user picked, so these are escaped to make find match it
+# exactly. The result is stored in $pat.
+
+glob_escape() {
+  local c i
+  pat=
+  for (( i=0; i<${#1}; i++ )) ; do
+    c=${1:i:1}
+    case "$c" in
+      '*'|'?'|'['|']'|'\' ) pat+="\\$c";;
+      * ) pat+=$c;;
+    esac
+  done
+}
+
+glob_escape "./$HASHFILE" ; export NOT_HASHFILE=$pat
+glob_escape "./$BACKFILE" ; export NOT_BACKFILE=$pat
+glob_escape "./$TMPFILE" ; export NOT_TMPFILE=$pat
+glob_escape "$PROG" ; export NOT_PROG=$pat
+
 # Asks user if they want to verify or update the checksum manifest
 
 clear
@@ -115,7 +136,7 @@ esac
 
 if [ ! \( -f "$HASHFILE" -a -s "$HASHFILE" \) ]; then
   echo -ne "\e[33mCreating "$HASHFILE" for the first time, Stand By\e[0m"
-  find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$TMPFILE" \
+  find "$TOPDIR" ! -wholename "$NOT_HASHFILE" ! -wholename "$NOT_PROG" ! -wholename "$NOT_BACKFILE" ! -wholename "$NOT_TMPFILE" \
   ! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$RESULTFILE" -type f -print0 | xargs -0 md5sum > "$HASHFILE"
   echo -e "\e[32mdone.\e[0m"
   exit
@@ -135,7 +156,7 @@ touch "$TMPFILE"
 touch "$WRKFILE"
 touch "$WRKFILE2"
 touch "$WRKFILE3"
-find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$TMPFILE" \
+find "$TOPDIR" ! -wholename "$NOT_HASHFILE" ! -wholename "$NOT_PROG" ! -wholename "$NOT_BACKFILE" ! -wholename "$NOT_TMPFILE" \
 ! -wholename "./$WRKFILE" ! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$RESULTFILE" -type f -cnewer "$HASHFILE" -print0 | escape_list >> "$TMPFILE"
 rm "$HASHFILE"
 
@@ -187,8 +208,8 @@ done
 # and adds them to the hashfile.
 
 echo -e "\e[33mRunning final scan for newly added files, Stand By.\e[0m"
-find "$TOPDIR" ! -wholename "./$HASHFILE" ! -wholename "$PROG" ! -wholename "./$BACKFILE" ! -wholename "./$WRKFILE" \
-! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "./$TMPFILE" ! -wholename "./$RESULTFILE" -type f -print0 | escape_list >> "$WRKFILE"
+find "$TOPDIR" ! -wholename "$NOT_HASHFILE" ! -wholename "$NOT_PROG" ! -wholename "$NOT_BACKFILE" ! -wholename "./$WRKFILE" \
+! -wholename "./$WRKFILE2" ! -wholename "./$WRKFILE3" ! -wholename "$NOT_TMPFILE" ! -wholename "./$RESULTFILE" -type f -print0 | escape_list >> "$WRKFILE"
 sort -o "$WRKFILE" "$WRKFILE"
 manifest_names "$HASHFILE" > "$WRKFILE2"
 sort -o "$WRKFILE2" "$WRKFILE2"
